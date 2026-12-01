@@ -1,0 +1,50 @@
+{
+  "title": "Vattenfall Pris",
+  "config": {
+    "error": {
+      "cannot_connect": "Kunde inte ansluta",
+      "invalid_auth": "Ogiltiga inloggningsuppgifter",
+      "no_premises": "Inga lasbara anlaggningar hittades pa kontot",
+      "unknown": "Ovantat fel"
+    },
+    "step": {
+      "user": {
+        "title": "Konfigurera Vattenfall Pris",
+        "description": "Logga in pa Vattenfall Min energi och hamta kvartspriser",
+        "data": {
+          "name": "Namn",
+          "base_url": "Bas-URL",
+          "customer_id": "Kundnummer",
+          "password": "Losenord"
+        }
+      },
+      "select_premise": {
+        "title": "Valj anlaggning",
+        "description": "Flera anlaggningar hittades. Valj vilken som ska anvandas for prisdata.",
+        "data": {
+          "premise_id": "Anlaggning"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Alternativ for Vattenfall Pris",
+        "data": {
+          "scan_interval": "Uppdateringsintervall (sekunder)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "latest_quarter_hour_price": {
+        "name": "Senaste kvartspris"
+      },
+      "next_quarter_hour_price": {
+        "name": "Nasta kvartspris"
+      }
+    }
+  }
+}

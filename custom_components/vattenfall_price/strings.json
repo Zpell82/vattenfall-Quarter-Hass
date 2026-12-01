@@ -1,0 +1,50 @@
+{
+  "title": "Vattenfall Price",
+  "config": {
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid Vattenfall credentials",
+      "no_premises": "No readable premises were found on this account",
+      "unknown": "Unexpected error"
+    },
+    "step": {
+      "user": {
+        "title": "Set up Vattenfall Price",
+        "description": "Log in to Vattenfall Min energi and fetch quarter-hour electricity prices",
+        "data": {
+          "name": "Name",
+          "base_url": "Base URL",
+          "customer_id": "Customer ID",
+          "password": "Password"
+        }
+      },
+      "select_premise": {
+        "title": "Select premise",
+        "description": "Multiple premises were found. Select the one to use for price data.",
+        "data": {
+          "premise_id": "Premise"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vattenfall Price options",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "latest_quarter_hour_price": {
+        "name": "Latest Quarter-Hour Price"
+      },
+      "next_quarter_hour_price": {
+        "name": "Next Quarter-Hour Price"
+      }
+    }
+  }
+}

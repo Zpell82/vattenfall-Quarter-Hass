@@ -1,0 +1,119 @@
+"""Sensor platform for Vattenfall Price."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import (
+    ATTR_CURRENT_INTERVAL_START,
+    ATTR_NEXT_INTERVAL_START,
+    ATTR_NEXT_PRICE,
+    ATTR_PREMISE_ID,
+    ATTR_PRICE_COUNT,
+    ATTR_UNIT,
+    DOMAIN,
+)
+from .coordinator import VattenfallPriceDataUpdateCoordinator
+
+
+@dataclass(frozen=True, kw_only=True)
+class VattenfallPriceSensorEntityDescription(SensorEntityDescription):
+    """Vattenfall sensor description."""
+
+    value_fn: Callable[[dict[str, Any]], Any]
+
+
+SENSOR_DESCRIPTIONS: tuple[VattenfallPriceSensorEntityDescription, ...] = (
+    VattenfallPriceSensorEntityDescription(
+        key="latest_quarter_hour_price",
+        translation_key="latest_quarter_hour_price",
+        name="Latest Quarter-Hour Price",
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="SEK/kWh",
+        value_fn=lambda data: data.get("latest_price"),
+    ),
+    VattenfallPriceSensorEntityDescription(
+        key="next_quarter_hour_price",
+        translation_key="next_quarter_hour_price",
+        name="Next Quarter-Hour Price",
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="SEK/kWh",
+        value_fn=lambda data: data.get("next_price"),
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up Vattenfall price sensors from config entry."""
+    runtime_data = hass.data[DOMAIN][entry.entry_id]
+    coordinator: VattenfallPriceDataUpdateCoordinator = runtime_data["coordinator"]
+    api = runtime_data["api"]
+
+    entities = [
+        VattenfallPriceSensor(coordinator, entry, api.premise_id, description)
+        for description in SENSOR_DESCRIPTIONS
+    ]
+    async_add_entities(entities)
+
+
+class VattenfallPriceSensor(CoordinatorEntity[VattenfallPriceDataUpdateCoordinator], SensorEntity):
+    """Representation of a Vattenfall quarter-hour price sensor."""
+
+    entity_description: VattenfallPriceSensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: VattenfallPriceDataUpdateCoordinator,
+        entry: ConfigEntry,
+        premise_id: str,
+        description: VattenfallPriceSensorEntityDescription,
+    ) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._entry = entry
+        self._premise_id = premise_id
+        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Return metadata for the parent device."""
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._entry.entry_id)},
+            name=self._entry.title,
+            manufacturer="Vattenfall",
+            model="Selfservice API",
+        )
+
+    @property
+    def native_value(self) -> Any:
+        """Return current sensor value."""
+        data = self.coordinator.data or {}
+        return self.entity_description.value_fn(data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return extra state attributes."""
+        data = self.coordinator.data or {}
+        return {
+            ATTR_PREMISE_ID: self._premise_id,
+            ATTR_CURRENT_INTERVAL_START: data.get("latest_interval_start"),
+            ATTR_NEXT_INTERVAL_START: data.get("next_interval_start"),
+            ATTR_NEXT_PRICE: data.get("next_price"),
+            ATTR_PRICE_COUNT: data.get("price_count"),
+            ATTR_UNIT: data.get("unit"),
+        }
