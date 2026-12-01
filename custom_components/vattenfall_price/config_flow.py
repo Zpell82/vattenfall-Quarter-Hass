@@ -78,23 +78,25 @@ class VattenfallPriceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "no_premises"
                 else:
                     options = {
-                        str(premise[CONF_PREMISE_ID]): self._premise_label(premise)
+                        str(premise["id"]): self._premise_label(premise)
                         for premise in premises
-                        if premise.get(CONF_PREMISE_ID)
+                        if premise.get("id")
                     }
 
-                    if len(options) == 1:
+                    if not options:
+                        errors["base"] = "no_premises"
+                    elif len(options) == 1:
                         selected_premise = next(iter(options))
                         return await self._async_create_validated_entry(data, selected_premise)
-
-                    self._pending_data = data
-                    self._premise_options = options
-                    return self.async_show_form(
-                        step_id="select_premise",
-                        data_schema=vol.Schema(
-                            {vol.Required(CONF_PREMISE_ID): vol.In(self._premise_options)}
-                        ),
-                    )
+                    else:
+                        self._pending_data = data
+                        self._premise_options = options
+                        return self.async_show_form(
+                            step_id="select_premise",
+                            data_schema=vol.Schema(
+                                {vol.Required(CONF_PREMISE_ID): vol.In(self._premise_options)}
+                            ),
+                        )
 
         return self.async_show_form(
             step_id="user",
