@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -38,7 +38,6 @@ SENSOR_DESCRIPTIONS: tuple[VattenfallPriceSensorEntityDescription, ...] = (
         translation_key="latest_quarter_hour_price",
         name="Latest Quarter-Hour Price",
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="SEK/kWh",
         value_fn=lambda data: data.get("latest_price"),
     ),
@@ -47,7 +46,6 @@ SENSOR_DESCRIPTIONS: tuple[VattenfallPriceSensorEntityDescription, ...] = (
         translation_key="next_quarter_hour_price",
         name="Next Quarter-Hour Price",
         device_class=SensorDeviceClass.MONETARY,
-        state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="SEK/kWh",
         value_fn=lambda data: data.get("next_price"),
     ),

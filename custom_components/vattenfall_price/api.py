@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, date, datetime
 import html
 import logging
@@ -47,6 +48,8 @@ _CLIENT_REDIRECT_PATTERNS = (
 
 _AUTHORIZE_URL_PATTERN = r"[\"'](https?://[^\"']*/oauth2/authorize[^\"']*)[\"']"
 _AUTH_FORM_ACTION = re.compile(r"/(?:oauth2|authorize|commonauth|authcallback|signin)", re.I)
+_RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+_REQUEST_RETRY_DELAYS = (1.0, 2.0)
 
 
 class VattenfallPriceApiError(Exception):
@@ -59,6 +62,10 @@ class VattenfallPriceInvalidAuthError(VattenfallPriceApiError):
 
 class VattenfallPriceCannotConnectError(VattenfallPriceApiError):
     """Raised when API cannot be reached."""
+
+
+class VattenfallPriceTemporaryError(VattenfallPriceApiError):
+    """Raised for temporary upstream/network errors that are safe to retry."""
 
 
 class VattenfallPriceApiClient:
@@ -132,15 +139,34 @@ class VattenfallPriceApiClient:
         return [item for item in payload if isinstance(item, dict) and item.get("id")]
 
     async def _async_fetch_with_auth(self, label: str, fetch_coro) -> Any:
-        """Run API fetch and retry once after forced re-authentication."""
-        try:
-            await self.async_authenticate()
-            return await fetch_coro()
-        except VattenfallPriceInvalidAuthError:
-            await self.async_authenticate(force=True)
-            return await fetch_coro()
-        except httpx.HTTPError as err:
-            raise VattenfallPriceCannotConnectError(f"Network error while fetching {label}: {err}") from err
+        """Run API fetch with auth refresh and transient retry/backoff."""
+        await self.async_authenticate()
+
+        forced_reauth_done = False
+        max_attempts = len(_REQUEST_RETRY_DELAYS) + 1
+
+        for attempt in range(max_attempts):
+            try:
+                return await fetch_coro()
+            except VattenfallPriceInvalidAuthError:
+                if forced_reauth_done:
+                    raise
+                forced_reauth_done = True
+                await self.async_authenticate(force=True)
+            except VattenfallPriceTemporaryError as err:
+                if attempt >= max_attempts - 1:
+                    raise VattenfallPriceCannotConnectError(
+                        f"Temporary upstream error while fetching {label}: {err}"
+                    ) from err
+                await asyncio.sleep(_REQUEST_RETRY_DELAYS[attempt])
+            except httpx.HTTPError as err:
+                if attempt >= max_attempts - 1:
+                    raise VattenfallPriceCannotConnectError(
+                        f"Network error while fetching {label}: {err}"
+                    ) from err
+                await asyncio.sleep(_REQUEST_RETRY_DELAYS[attempt])
+
+        raise VattenfallPriceCannotConnectError(f"Failed to fetch {label}")
 
     async def _async_login_flow(self) -> None:
         """Run the vattenfall.se login flow and populate auth cookies."""
@@ -360,6 +386,10 @@ class VattenfallPriceApiClient:
         if response.status_code in (401, 403) or response.status_code in _REDIRECT_STATUSES:
             raise VattenfallPriceInvalidAuthError(
                 f"Unauthorized response from Vattenfall API for {label}"
+            )
+        if response.status_code in _RETRYABLE_HTTP_STATUSES:
+            raise VattenfallPriceTemporaryError(
+                f"HTTP {response.status_code} from Vattenfall API for {label}"
             )
         if response.status_code >= 400:
             raise VattenfallPriceCannotConnectError(
