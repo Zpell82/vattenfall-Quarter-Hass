@@ -32,7 +32,11 @@
       "init": {
         "title": "Vattenfall Price options",
         "data": {
-          "scan_interval": "Update interval (seconds)"
+          "scan_interval": "Update interval (seconds)",
+          "password": "New password"
+        },
+        "data_description": {
+          "password": "Optional. Leave empty to keep current password."
         }
       }
     }
@@ -46,7 +50,7 @@
         "name": "Next Quarter-Hour Price"
       },
       "hourly_day_forecast": {
-        "name": "Quarter-Hour Day Forecast"
+        "name": "Daily Quarter-Hour Prices"
       }
     }
   }

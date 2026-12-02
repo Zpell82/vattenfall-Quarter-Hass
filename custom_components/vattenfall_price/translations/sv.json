@@ -32,7 +32,11 @@
       "init": {
         "title": "Alternativ for Vattenfall Pris",
         "data": {
-          "scan_interval": "Uppdateringsintervall (sekunder)"
+          "scan_interval": "Uppdateringsintervall (sekunder)",
+          "password": "Nytt losenord"
+        },
+        "data_description": {
+          "password": "Valfritt. Lamna tomt for att behalla nuvarande losenord."
         }
       }
     }
@@ -46,7 +50,7 @@
         "name": "Nasta kvartspris"
       },
       "hourly_day_forecast": {
-        "name": "Kvartsprognos for dygnet"
+        "name": "Dygnets kvartspriser"
       }
     }
   }

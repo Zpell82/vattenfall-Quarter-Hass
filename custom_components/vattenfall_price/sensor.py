@@ -17,9 +17,13 @@ from .const import (
     ATTR_CURRENT_INTERVAL_START,
     ATTR_FORECAST_DATE,
     ATTR_FORECAST_HOURLY_PRICES,
+    ATTR_FORECAST_INTERVAL_COUNT,
     ATTR_FORECAST_LAST_UPDATED,
+    ATTR_FORECAST_NEXT_DATE,
     ATTR_FORECAST_QUARTER_HOUR_PRICES,
     ATTR_FORECAST_RESOLUTION,
+    ATTR_FORECAST_TODAY_QUARTER_HOUR_PRICES,
+    ATTR_FORECAST_TOMORROW_QUARTER_HOUR_PRICES,
     ATTR_NEXT_INTERVAL_START,
     ATTR_NEXT_PRICE,
     ATTR_PREMISE_ID,
@@ -57,10 +61,8 @@ SENSOR_DESCRIPTIONS: tuple[VattenfallPriceSensorEntityDescription, ...] = (
     VattenfallPriceSensorEntityDescription(
         key="hourly_day_forecast",
         translation_key="hourly_day_forecast",
-        name="Quarter-Hour Day Forecast",
-        device_class=SensorDeviceClass.MONETARY,
-        native_unit_of_measurement="SEK/kWh",
-        value_fn=lambda data: data.get("forecast_average_price"),
+        name="Daily Quarter-Hour Prices",
+        value_fn=lambda data: data.get("forecast_interval_count"),
     ),
 )
 
@@ -133,6 +135,12 @@ class VattenfallPriceSensor(CoordinatorEntity[VattenfallPriceDataUpdateCoordinat
             attributes.update(
                 {
                     ATTR_FORECAST_DATE: data.get("forecast_date"),
+                    ATTR_FORECAST_NEXT_DATE: data.get("forecast_next_date"),
+                    ATTR_FORECAST_INTERVAL_COUNT: data.get("forecast_interval_count"),
+                    ATTR_FORECAST_TODAY_QUARTER_HOUR_PRICES: data.get("forecast_today_quarter_hour_prices"),
+                    ATTR_FORECAST_TOMORROW_QUARTER_HOUR_PRICES: data.get(
+                        "forecast_tomorrow_quarter_hour_prices"
+                    ),
                     ATTR_FORECAST_QUARTER_HOUR_PRICES: data.get("forecast_quarter_hour_prices"),
                     ATTR_FORECAST_HOURLY_PRICES: data.get("forecast_hourly_prices"),
                     ATTR_FORECAST_LAST_UPDATED: data.get("forecast_last_updated"),

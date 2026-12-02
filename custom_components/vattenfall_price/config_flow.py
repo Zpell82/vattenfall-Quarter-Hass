@@ -191,8 +191,41 @@ class VattenfallPriceOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
         """Manage integration options."""
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            new_password_raw = str(user_input.get(CONF_PASSWORD, "")).strip()
+            current_password = self.config_entry.data[CONF_PASSWORD]
+            password_to_use = new_password_raw or current_password
+
+            client = VattenfallPriceApiClient(
+                hass=self.hass,
+                base_url=self.config_entry.data.get(CONF_BASE_URL, DEFAULT_BASE_URL),
+                customer_id=self.config_entry.data[CONF_CUSTOMER_ID],
+                password=password_to_use,
+                premise_id=self.config_entry.data[CONF_PREMISE_ID],
+            )
+
+            try:
+                await client.async_get_latest_price_snapshot()
+            except VattenfallPriceInvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except VattenfallPriceCannotConnectError:
+                errors["base"] = "cannot_connect"
+            except Exception:
+                errors["base"] = "unknown"
+            finally:
+                await client.async_close()
+
+            if not errors:
+                if password_to_use != current_password:
+                    self.hass.config_entries.async_update_entry(
+                        self.config_entry,
+                        data={**self.config_entry.data, CONF_PASSWORD: password_to_use},
+                    )
+
+                options_data = {CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])}
+                return self.async_create_entry(title="", data=options_data)
 
         current_interval = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
 
@@ -203,7 +236,9 @@ class VattenfallPriceOptionsFlow(config_entries.OptionsFlow):
                     vol.Required(CONF_SCAN_INTERVAL, default=current_interval): vol.All(
                         vol.Coerce(int),
                         vol.Range(min=60, max=3600),
-                    )
+                    ),
+                    vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR,
                 }
             ),
+            errors=errors,
         )

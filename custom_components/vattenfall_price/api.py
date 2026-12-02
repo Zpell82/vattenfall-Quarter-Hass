@@ -598,18 +598,12 @@ class VattenfallPriceApiClient:
         if not quarter_hour_prices:
             raise VattenfallPriceApiError("No valid quarter-hour prices to build forecast")
 
-        average_price = round(
-            sum(item["price"] for item in quarter_hour_prices) / len(quarter_hour_prices),
-            6,
-        )
-
         return {
             "forecast_date": day_local.isoformat(),
             "forecast_quarter_hour_prices": quarter_hour_prices,
             "forecast_interval_count": len(quarter_hour_prices),
             "forecast_hourly_prices": hourly_prices,
             "forecast_hour_count": len(hourly_prices),
-            "forecast_average_price": average_price,
             "forecast_resolution": RESOLUTION_QUARTER_HOUR,
             "unit": payload.get("unit", "SWEDISH_KRONA"),
         }
