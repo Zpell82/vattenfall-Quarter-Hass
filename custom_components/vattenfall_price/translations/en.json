@@ -1,6 +1,9 @@
 {
   "title": "Vattenfall Price",
   "config": {
+    "abort": {
+      "reconfigure_successful": "Password updated"
+    },
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Invalid Vattenfall credentials",
@@ -23,6 +26,13 @@
         "description": "Multiple premises were found. Select the one to use for price data.",
         "data": {
           "premise_id": "Premise"
+        }
+      },
+      "reconfigure": {
+        "title": "Update password",
+        "description": "Enter a new password for your existing Vattenfall account.",
+        "data": {
+          "password": "New password"
         }
       }
     }

@@ -1,6 +1,9 @@
 {
   "title": "Vattenfall Pris",
   "config": {
+    "abort": {
+      "reconfigure_successful": "Losenord uppdaterat"
+    },
     "error": {
       "cannot_connect": "Kunde inte ansluta",
       "invalid_auth": "Ogiltiga inloggningsuppgifter",
@@ -23,6 +26,13 @@
         "description": "Flera anlaggningar hittades. Valj vilken som ska anvandas for prisdata.",
         "data": {
           "premise_id": "Anlaggning"
+        }
+      },
+      "reconfigure": {
+        "title": "Uppdatera losenord",
+        "description": "Ange nytt losenord for ditt befintliga Vattenfall-konto.",
+        "data": {
+          "password": "Nytt losenord"
         }
       }
     }

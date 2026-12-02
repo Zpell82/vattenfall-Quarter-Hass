@@ -128,6 +128,46 @@ class VattenfallPriceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({vol.Required(CONF_PREMISE_ID): vol.In(self._premise_options)}),
         )
 
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None):
+        """Handle reconfiguration for updating credentials."""
+        errors: dict[str, str] = {}
+        config_entry = self._get_reconfigure_entry()
+
+        if user_input is not None:
+            new_password = str(user_input[CONF_PASSWORD]).strip()
+            client = VattenfallPriceApiClient(
+                hass=self.hass,
+                base_url=config_entry.data.get(CONF_BASE_URL, DEFAULT_BASE_URL),
+                customer_id=config_entry.data[CONF_CUSTOMER_ID],
+                password=new_password,
+                premise_id=config_entry.data[CONF_PREMISE_ID],
+            )
+
+            try:
+                await client.async_get_latest_price_snapshot()
+            except VattenfallPriceInvalidAuthError:
+                errors["base"] = "invalid_auth"
+            except VattenfallPriceCannotConnectError:
+                errors["base"] = "cannot_connect"
+            except Exception:
+                errors["base"] = "unknown"
+            finally:
+                await client.async_close()
+
+            if not errors:
+                self.hass.config_entries.async_update_entry(
+                    config_entry,
+                    data={**config_entry.data, CONF_PASSWORD: new_password},
+                )
+                await self.hass.config_entries.async_reload(config_entry.entry_id)
+                return self.async_abort(reason="reconfigure_successful")
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR}),
+            errors=errors,
+        )
+
     async def _async_create_validated_entry(
         self,
         data: dict[str, Any],
