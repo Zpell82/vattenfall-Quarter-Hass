@@ -92,6 +92,11 @@ class VattenfallPriceApiClient:
         """Return configured premise id."""
         return self._premise_id
 
+    @property
+    def time_zone(self):
+        """Return Home Assistant configured timezone."""
+        return self._time_zone
+
     async def async_close(self) -> None:
         """Close underlying HTTP client."""
         if self._client is not None:
@@ -510,10 +515,9 @@ class VattenfallPriceApiClient:
         """Encode date as epoch at UTC midnight."""
         return int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
 
-    async def async_get_quarter_hour_prices(self) -> dict[str, Any]:
-        """Fetch quarter-hour electricity prices for current day."""
-        today_local = dt_util.now().astimezone(self._time_zone).date()
-        day_epoch = self._epoch_utc_midnight(today_local)
+    async def async_get_quarter_hour_prices_for_day(self, day_local: date) -> dict[str, Any]:
+        """Fetch quarter-hour electricity prices for a specific local day."""
+        day_epoch = self._epoch_utc_midnight(day_local)
 
         payload = await self._async_fetch_with_auth(
             "quarter-hour electricity price",
@@ -532,6 +536,83 @@ class VattenfallPriceApiClient:
         if not isinstance(payload, dict):
             raise VattenfallPriceApiError("Unexpected response format")
         return payload
+
+    async def async_get_quarter_hour_prices(self) -> dict[str, Any]:
+        """Fetch quarter-hour electricity prices for current day."""
+        today_local = dt_util.now().astimezone(self._time_zone).date()
+        return await self.async_get_quarter_hour_prices_for_day(today_local)
+
+    async def async_get_hourly_day_forecast_snapshot(self, day_local: date) -> dict[str, Any]:
+        """Return day forecast with quarter-hour prices and hourly rollups."""
+        payload = await self.async_get_quarter_hour_prices_for_day(day_local)
+        items = payload.get("items")
+        if not isinstance(items, list):
+            raise VattenfallPriceApiError("Missing price items in response")
+
+        quarter_hour_prices: list[dict[str, Any]] = []
+        hourly_buckets: dict[int, list[float]] = {}
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            hour = item.get("hour")
+            minute = item.get("minute")
+            measurement = item.get("measurement")
+            value = measurement.get("value") if isinstance(measurement, dict) else None
+            if not isinstance(hour, int) or not isinstance(minute, int) or value is None:
+                continue
+
+            item_time = self._item_timestamp(item, self._time_zone)
+            if item_time is None:
+                continue
+
+            try:
+                value_float = float(value)
+            except (TypeError, ValueError):
+                continue
+
+            quarter_hour_prices.append(
+                {
+                    "hour": hour,
+                    "minute": minute,
+                    "interval_start": item_time.isoformat(),
+                    "price": round(value_float, 6),
+                }
+            )
+            hourly_buckets.setdefault(hour, []).append(value_float)
+
+        quarter_hour_prices.sort(key=lambda item: item["interval_start"])
+
+        hourly_prices: list[dict[str, Any]] = []
+        for hour in sorted(hourly_buckets):
+            values = hourly_buckets[hour]
+            if not values:
+                continue
+            hourly_prices.append(
+                {
+                    "hour": hour,
+                    "price": round(sum(values) / len(values), 6),
+                    "interval_count": len(values),
+                }
+            )
+
+        if not quarter_hour_prices:
+            raise VattenfallPriceApiError("No valid quarter-hour prices to build forecast")
+
+        average_price = round(
+            sum(item["price"] for item in quarter_hour_prices) / len(quarter_hour_prices),
+            6,
+        )
+
+        return {
+            "forecast_date": day_local.isoformat(),
+            "forecast_quarter_hour_prices": quarter_hour_prices,
+            "forecast_interval_count": len(quarter_hour_prices),
+            "forecast_hourly_prices": hourly_prices,
+            "forecast_hour_count": len(hourly_prices),
+            "forecast_average_price": average_price,
+            "forecast_resolution": RESOLUTION_QUARTER_HOUR,
+            "unit": payload.get("unit", "SWEDISH_KRONA"),
+        }
 
     async def async_get_latest_price_snapshot(self) -> dict[str, Any]:
         """Return latest and next quarter-hour prices."""

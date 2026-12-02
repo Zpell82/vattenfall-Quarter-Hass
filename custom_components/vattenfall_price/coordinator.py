@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from datetime import timedelta
 import logging
 from typing import Any
@@ -40,11 +40,33 @@ class VattenfallPriceDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]
         self.api = api
         self._last_successful_data: dict[str, Any] | None = None
         self._last_successful_at: datetime | None = None
+        self._hourly_forecast_cache: dict[str, Any] | None = None
+        self._hourly_forecast_last_refresh_date: date | None = None
+
+    def _should_refresh_hourly_forecast(self, now_local: datetime) -> bool:
+        """Return True when daily forecast should be refreshed."""
+        if self._hourly_forecast_cache is None:
+            return True
+        if now_local.hour < 13:
+            return False
+        return self._hourly_forecast_last_refresh_date != now_local.date()
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch latest price snapshot from API."""
+        now_local = datetime.now(tz=self.api.time_zone)
+
         try:
             data = await self.api.async_get_latest_price_snapshot()
+            if self._should_refresh_hourly_forecast(now_local):
+                forecast_day = now_local.date() + timedelta(days=1) if now_local.hour >= 13 else now_local.date()
+                forecast = await self.api.async_get_hourly_day_forecast_snapshot(forecast_day)
+                forecast["forecast_last_updated"] = datetime.now(tz=UTC).isoformat()
+                self._hourly_forecast_cache = forecast
+                self._hourly_forecast_last_refresh_date = now_local.date()
+
+            if self._hourly_forecast_cache is not None:
+                data = {**data, **self._hourly_forecast_cache}
+
             self._last_successful_data = data
             self._last_successful_at = datetime.now(tz=UTC)
             return data

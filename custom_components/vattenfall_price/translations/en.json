@@ -44,6 +44,9 @@
       },
       "next_quarter_hour_price": {
         "name": "Next Quarter-Hour Price"
+      },
+      "hourly_day_forecast": {
+        "name": "Quarter-Hour Day Forecast"
       }
     }
   }

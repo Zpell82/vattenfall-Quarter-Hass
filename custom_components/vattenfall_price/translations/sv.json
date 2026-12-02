@@ -44,6 +44,9 @@
       },
       "next_quarter_hour_price": {
         "name": "Nasta kvartspris"
+      },
+      "hourly_day_forecast": {
+        "name": "Kvartsprognos for dygnet"
       }
     }
   }
