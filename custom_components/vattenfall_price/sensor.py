@@ -20,10 +20,10 @@ from .const import (
     ATTR_FORECAST_INTERVAL_COUNT,
     ATTR_FORECAST_LAST_UPDATED,
     ATTR_FORECAST_NEXT_DATE,
-    ATTR_FORECAST_QUARTER_HOUR_PRICES,
+    ATTR_FORECAST_POINTS,
     ATTR_FORECAST_RESOLUTION,
-    ATTR_FORECAST_TODAY_QUARTER_HOUR_PRICES,
-    ATTR_FORECAST_TOMORROW_QUARTER_HOUR_PRICES,
+    ATTR_FORECAST_TODAY_POINTS,
+    ATTR_FORECAST_TOMORROW_POINTS,
     ATTR_NEXT_INTERVAL_START,
     ATTR_NEXT_PRICE,
     ATTR_PREMISE_ID,
@@ -132,20 +132,42 @@ class VattenfallPriceSensor(CoordinatorEntity[VattenfallPriceDataUpdateCoordinat
         }
 
         if self.entity_description.key == "hourly_day_forecast":
+            today_points = self._compact_forecast_points(data.get("forecast_today_quarter_hour_prices"))
+            tomorrow_points = self._compact_forecast_points(
+                data.get("forecast_tomorrow_quarter_hour_prices")
+            )
             attributes.update(
                 {
                     ATTR_FORECAST_DATE: data.get("forecast_date"),
                     ATTR_FORECAST_NEXT_DATE: data.get("forecast_next_date"),
                     ATTR_FORECAST_INTERVAL_COUNT: data.get("forecast_interval_count"),
-                    ATTR_FORECAST_TODAY_QUARTER_HOUR_PRICES: data.get("forecast_today_quarter_hour_prices"),
-                    ATTR_FORECAST_TOMORROW_QUARTER_HOUR_PRICES: data.get(
-                        "forecast_tomorrow_quarter_hour_prices"
-                    ),
-                    ATTR_FORECAST_QUARTER_HOUR_PRICES: data.get("forecast_quarter_hour_prices"),
                     ATTR_FORECAST_HOURLY_PRICES: data.get("forecast_hourly_prices"),
+                    ATTR_FORECAST_TODAY_POINTS: today_points,
+                    ATTR_FORECAST_TOMORROW_POINTS: tomorrow_points,
+                    ATTR_FORECAST_POINTS: [*today_points, *tomorrow_points],
                     ATTR_FORECAST_LAST_UPDATED: data.get("forecast_last_updated"),
                     ATTR_FORECAST_RESOLUTION: data.get("forecast_resolution"),
                 }
             )
 
         return attributes
+
+    @staticmethod
+    def _compact_forecast_points(raw_points: Any) -> list[list[Any]]:
+        """Return compact graph points as [iso_timestamp, price]."""
+        if not isinstance(raw_points, list):
+            return []
+
+        compact: list[list[Any]] = []
+        for point in raw_points:
+            if not isinstance(point, dict):
+                continue
+
+            timestamp = point.get("interval_start")
+            price = point.get("price")
+            if not isinstance(timestamp, str) or not isinstance(price, int | float):
+                continue
+
+            compact.append([timestamp, round(float(price), 6)])
+
+        return compact

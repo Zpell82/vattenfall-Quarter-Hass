@@ -27,7 +27,10 @@ _ACCOUNTS_ORIGIN = "https://accounts.vattenfall.se"
 _COMMONAUTH_URL = f"{_ACCOUNTS_ORIGIN}/iamng/seb2c/sales/commonauth"
 _SESSION_NONCE_PREFIX = "sessionNonceCookie-"
 _WEB_ORIGIN = "https://www.vattenfall.se"
-_AUTH_COOKIES = (".VFIdToken", ".VFState")
+_AUTH_COOKIE_VARIANTS = (
+    (".VFIdToken", ".VFState"),
+    ("VFIdToken", "VFState"),
+)
 _REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 _MAX_REDIRECTS = 15
 _MAX_CLIENT_REDIRECTS = 3
@@ -117,7 +120,15 @@ class VattenfallPriceApiClient:
     def _has_auth_cookies(self) -> bool:
         """Check if selfservice auth cookies are available for the API domain."""
         cookies = self._cookies_for_url(self._api_base_url)
-        return all(cookies.get(name) for name in _AUTH_COOKIES)
+        return any(all(cookies.get(name) for name in group) for group in _AUTH_COOKIE_VARIANTS)
+
+    async def _async_validate_auth_session(self) -> bool:
+        """Probe a lightweight authenticated endpoint to validate login state."""
+        try:
+            payload = await self._async_api_get("my-premises-select", _PREMISES_PARAMS, "auth probe")
+        except VattenfallPriceApiError:
+            return False
+        return isinstance(payload, list)
 
     async def async_authenticate(self, force: bool = False) -> None:
         """Authenticate against Vattenfall and ensure API cookies are present."""
@@ -234,8 +245,10 @@ class VattenfallPriceApiClient:
         if "authFailure" in final_url:
             raise VattenfallPriceInvalidAuthError("Invalid Vattenfall credentials")
 
-        if not self._has_auth_cookies:
-            raise VattenfallPriceInvalidAuthError("Authentication completed without API cookies")
+        if not self._has_auth_cookies and not await self._async_validate_auth_session():
+            raise VattenfallPriceInvalidAuthError(
+                "Authentication completed without recognized API session cookies"
+            )
 
     async def _async_follow_redirects(
         self,
